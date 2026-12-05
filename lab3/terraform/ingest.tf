@@ -1,7 +1,17 @@
+resource "aws_sqs_queue" "dlq" {
+  name                      = "iot-measurements-dlq"
+  message_retention_seconds = 1209600 # 14 діб
+}
+
 resource "aws_sqs_queue" "measurements" {
   name                       = "iot-measurements"
   visibility_timeout_seconds = 60
   message_retention_seconds  = 345600 # 4 доби
+
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.dlq.arn
+    maxReceiveCount     = 3
+  })
 }
 
 data "archive_file" "ingest" {
