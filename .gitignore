@@ -8,3 +8,9 @@ app/terraform/.terraform.lock.hcl
 app/.env
 *.pkg
 .DS_Store
+
+lab3/terraform/.terraform/
+lab3/terraform/*.tfstate
+lab3/terraform/*.tfstate.*
+lab3/terraform/*.tfvars
+lab3/terraform/build/
