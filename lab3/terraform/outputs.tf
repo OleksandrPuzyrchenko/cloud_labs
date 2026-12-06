@@ -3,6 +3,11 @@ output "ingest_url" {
   value       = "${aws_apigatewayv2_api.ingest.api_endpoint}/measurements"
 }
 
+output "api_base_url" {
+  description = "Базова адреса API (до неї додається /sensors/{sensor_id}/history)"
+  value       = aws_apigatewayv2_api.ingest.api_endpoint
+}
+
 output "queue_url" {
   value = aws_sqs_queue.measurements.url
 }
