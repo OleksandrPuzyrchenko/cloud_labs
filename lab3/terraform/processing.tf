@@ -49,11 +49,12 @@ resource "aws_lambda_function" "processor" {
 
   environment {
     variables = {
-      DB_HOST     = aws_db_instance.postgres.address
-      DB_PORT     = "5432"
-      DB_NAME     = aws_db_instance.postgres.db_name
-      DB_USER     = var.db_username
-      DB_PASSWORD = var.db_password
+      DB_HOST        = aws_db_instance.postgres.address
+      DB_PORT        = "5432"
+      DB_NAME        = aws_db_instance.postgres.db_name
+      DB_USER        = var.db_username
+      DB_PASSWORD    = var.db_password
+      DYNAMODB_TABLE = aws_dynamodb_table.raw_measurements.name
     }
   }
 

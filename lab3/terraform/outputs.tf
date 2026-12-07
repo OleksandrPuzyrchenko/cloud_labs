@@ -20,3 +20,7 @@ output "db_endpoint" {
   value = aws_db_instance.postgres.address
 }
 
+output "dynamodb_table" {
+  value = aws_dynamodb_table.raw_measurements.name
+}
+

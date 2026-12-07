@@ -1,5 +1,8 @@
 const { Pool } = require('pg');
+const { DynamoDBClient, PutItemCommand } = require('@aws-sdk/client-dynamodb');
 const { processMeasurement } = require('./processors');
+
+const dynamo = process.env.DYNAMODB_TABLE ? new DynamoDBClient({}) : null;
 
 let pool;
 let schemaReady = false;
@@ -62,6 +65,27 @@ async function previousValue(sensorId, measuredAt) {
   return r.rowCount > 0 ? r.rows[0].value : null;
 }
 
+async function saveRawMeasurement(record, m) {
+  if (!dynamo) return;
+  await dynamo.send(new PutItemCommand({
+    TableName: process.env.DYNAMODB_TABLE,
+    Item: {
+      sensor_id: { S: m.sensor_id },
+      measured_at: { S: m.measured_at },
+      message_id: { S: record.messageId },
+      sensor_type: { S: m.sensor_type },
+      value: { N: String(m.value) },
+      unit: { S: m.unit },
+      location: {
+        M: {
+          lat: { N: String(m.location.lat) },
+          lon: { N: String(m.location.lon) },
+        },
+      },
+    },
+  }));
+}
+
 async function handleRecord(record) {
   const m = JSON.parse(record.body);
   if (!m.sensor_id || typeof m.value !== 'number' || !m.location || !m.measured_at) {
@@ -70,6 +94,8 @@ async function handleRecord(record) {
 
   const prev = await previousValue(m.sensor_id, m.measured_at);
   const r = processMeasurement(m, prev);
+
+  await saveRawMeasurement(record, m);
 
   const res = await getPool().query(
     `INSERT INTO measurements

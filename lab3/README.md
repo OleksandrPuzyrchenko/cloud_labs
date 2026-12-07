@@ -15,8 +15,10 @@ flowchart LR
     E["Емулятор"] -->|"POST /measurements"| G["API Gateway"]
     G --> I["Lambda iot-ingest"] --> Q[("SQS")]
     Q --> P["Lambda iot-processor"] --> D[("RDS PostgreSQL")]
+    P --> N[("DynamoDB (сирі дані)")]
     Q -. "3 невдалі спроби" .-> L[("DLQ")]
     G -->|"GET /sensors/id/history"| H["Lambda iot-history"] --> D
+    H -->|"source=nosql"| N
 ```
 Докладно: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -26,10 +28,10 @@ lab3/
   emulator/     емулятор трьох датчиків (Node.js, Dockerfile, інструкція)
   functions/
     ingest/     приймач: перевірка ключа, валідація, запис у SQS
-    processor/  обробка повідомлень з SQS і запис у PostgreSQL
-    history/    читання історії
+    processor/  обробка повідомлень з SQS і запис у PostgreSQL та DynamoDB
+    history/    читання історії (RDS або DynamoDB)
   terraform/    уся інфраструктура
-  docs/         ARCHITECTURE, INGEST, PROCESSING, DATA, DLQ
+  docs/         ARCHITECTURE, INGEST, PROCESSING, DATA, DLQ, NOSQL
 ```
 
 ## Запуск
@@ -67,4 +69,5 @@ lab3/
 | 3 | Обробка функціями | [docs/PROCESSING.md](docs/PROCESSING.md) |
 | 4 | Збереження і читання історії | [docs/DATA.md](docs/DATA.md) |
 | 5 (бонус) | Черга недоставлених повідомлень | [docs/DLQ.md](docs/DLQ.md) |
+| 6 (бонус) | Нереляційна база для сирих даних | [docs/NOSQL.md](docs/NOSQL.md) |
 

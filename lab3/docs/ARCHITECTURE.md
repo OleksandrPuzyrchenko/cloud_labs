@@ -7,10 +7,12 @@ flowchart LR
     I -->|"SendMessage"| Q[("SQS iot-measurements")]
     Q -->|"пакети до 10"| P["Lambda iot-processor"]
     P -->|"INSERT ON CONFLICT DO NOTHING"| D[("RDS PostgreSQL")]
+    P -->|"PutItem (сирі дані)"| N[("DynamoDB iot-raw-measurements")]
     Q -. "після 3 спроб" .-> L[("SQS DLQ")]
     C["Клієнт"] -->|"GET /sensors/{id}/history"| G
     G -->|"GET"| H["Lambda iot-history"]
-    H -->|"SELECT"| D
+    H -->|"SELECT (source=rds)"| D
+    H -->|"Query (source=nosql)"| N
 ```
 
 ## Компоненти
@@ -24,7 +26,8 @@ flowchart LR
 | Lambda `iot-processor` | Тригер від SQS (пакети до 10). Диспетчер за типом датчика: перевірка діапазону, перерахунок одиниць, відхилення від попереднього, позначення аномалій. Запис у БД ідемпотентний | `functions/processor/` |
 | SQS DLQ | Приймає повідомлення, які не вдалося обробити за 3 спроби | `terraform/ingest.tf` |
 | RDS PostgreSQL | Зберігає оброблені вимірювання (таблиця `measurements`, індекс за датчиком і часом). В приватній підмережі | `terraform/database.tf`, `network.tf` |
-| Lambda `iot-history` | Читає історію датчика за діапазоном часу в зворотному порядку | `functions/history/` |
+| DynamoDB `iot-raw-measurements` | Зберігає сирі вимірювання (PK `sensor_id`, SK `measured_at`) для швидкої телеметрії | `terraform/nosql.tf` |
+| Lambda `iot-history` | Читає історію датчика за діапазоном часу в зворотному порядку (з RDS або DynamoDB) | `functions/history/` |
 | VPC, security groups | Ізоляція бази: доступ до порту 5432 лише від функцій | `terraform/network.tf` |
 
 ## Потік даних

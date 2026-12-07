@@ -1,8 +1,10 @@
 const { Pool } = require('pg');
+const { DynamoDBClient, QueryCommand } = require('@aws-sdk/client-dynamodb');
 
 const API_KEY = process.env.API_KEY;
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 1000;
+const dynamo = process.env.DYNAMODB_TABLE ? new DynamoDBClient({}) : null;
 
 let pool;
 function getPool() {
@@ -63,9 +65,20 @@ exports.handler = async (event) => {
     }
   }
 
+  const source = (q.source || 'rds').toLowerCase();
+  if (!['rds', 'nosql'].includes(source)) {
+    errors.push('source must be one of: rds, nosql');
+  }
+
   if (errors.length > 0) return response(400, { errors });
 
   try {
+    if (source === 'nosql') {
+      if (!dynamo) return response(500, { error: 'DynamoDB is not configured' });
+      const items = await queryDynamo(sensorId, from, to, limit);
+      return response(200, items);
+    }
+
     const result = await getPool().query(
       `SELECT message_id, sensor_id, sensor_type, value, unit, lat, lon, measured_at,
               deviation, is_anomaly, anomaly_reason
@@ -95,4 +108,31 @@ exports.handler = async (event) => {
     return response(500, { error: 'Failed to read history' });
   }
 };
+
+async function queryDynamo(sensorId, from, to, limit) {
+  const res = await dynamo.send(new QueryCommand({
+    TableName: process.env.DYNAMODB_TABLE,
+    KeyConditionExpression: 'sensor_id = :sid AND measured_at BETWEEN :from AND :to',
+    ExpressionAttributeValues: {
+      ':sid': { S: sensorId },
+      ':from': { S: from.toISOString() },
+      ':to': { S: to.toISOString() },
+    },
+    ScanIndexForward: false,
+    Limit: limit,
+  }));
+
+  return (res.Items || []).map((item) => ({
+    message_id: item.message_id ? item.message_id.S : null,
+    sensor_id: item.sensor_id.S,
+    sensor_type: item.sensor_type.S,
+    value: Number(item.value.N),
+    unit: item.unit.S,
+    location: {
+      lat: Number(item.location.M.lat.N),
+      lon: Number(item.location.M.lon.N),
+    },
+    measured_at: item.measured_at.S,
+  }));
+}
 
